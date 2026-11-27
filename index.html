@@ -77,6 +77,21 @@ h2{margin:0 0 4px;font-size:19px;font-weight:800}
 .recado.ok{background:#e9f5ea;color:#1d5220;border:1px solid #bfdcc1}
 .recado.aviso{background:#fff6e5;color:#7a4d00;border:1px solid #f0d9a8}
 
+/* ---- vídeo ou campo: o primeiro passo ---- */
+.modos{display:grid;gap:12px}
+.modo{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;text-align:left;
+  background:var(--painel);border:1px solid var(--linha-borda);border-left:6px solid var(--acento);
+  border-radius:14px;padding:20px 18px;box-shadow:var(--sombra)}
+.modo:hover,.modo:active{background:var(--acento-suave);border-color:var(--acento)}
+.modo .modo-ic{font-size:34px;line-height:1;margin-bottom:6px}
+.modo b{font-size:19px}
+.modo small{color:var(--txt2);font-size:13px}
+.modo-escolhido{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:var(--acento-suave);border:1px solid var(--acento);border-radius:10px;
+  padding:10px 12px;margin:4px 0 10px;font-size:15px}
+.modo-escolhido button{border:0;background:transparent;color:var(--acento);font-weight:800;
+  font-size:14px;text-decoration:underline;padding:4px}
+
 /* ---- cartões de escolha (departamento) ---- */
 .cartoes{display:grid;gap:10px}
 .cartao{display:flex;align-items:center;gap:12px;width:100%;text-align:left;

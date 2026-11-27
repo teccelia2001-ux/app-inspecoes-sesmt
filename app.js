@@ -21,7 +21,7 @@ const SERVIDOR = {
    estava rodando a correção ou uma cópia guardada pelo service worker. Sem
    isso, "não funcionou" não distingue código errado de código velho.
    Subir JUNTO com a VERSAO do sw.js. */
-const VERSAO_APP = "v17 · 20/10/2026";
+const VERSAO_APP = "v18 · 27/11/2026";
 
 /* Logo em SVG para o app não depender de arquivo externo */
 const LOGO = "data:image/svg+xml;utf8," + encodeURIComponent(
@@ -244,6 +244,18 @@ const Cadastros = {
    tornava impossível começar uma inspeção sem sinal. Agora o id é gerado
    aqui e a linha no banco é criada quando houver conexão, com esse mesmo
    id. É um uuid: a chance de colisão com outro aparelho é desprezível. */
+/* Modalidade da inspeção (27/11/2026): escolhida logo na tela inicial, antes
+   do departamento. Vai junto com a inspeção para o banco (coluna modalidade)
+   e é o que o painel mostra. Inspeção antiga, ou de aparelho com o app antigo,
+   conta como de campo — era a única que existia. */
+const MODALIDADES = {
+  campo: { rot: "Inspeção de campo", ic: "🦺",
+           desc: "Na frente de serviço, junto com a equipe." },
+  video: { rot: "Inspeção de vídeo", ic: "📹",
+           desc: "Pelas imagens de câmera ou por chamada de vídeo." }
+};
+const modalidadeDe = v => MODALIDADES[v] ? v : "campo";
+
 function novoId() {
   if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
   return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
@@ -265,6 +277,7 @@ async function garantirInspecao(R) {
       id: R.id, departamento: R.dep.codigo, inspetor: R.inspetor || Sessao.inspetor,
       equipe: R.equipe, data: R.data, placa: R.placa || null,
       numero_obra: R.numeroObra || null,
+      modalidade: modalidadeDe(R.modalidade),
       criada_por: R.criada_por || Sessao.uid
     }
   });
@@ -303,7 +316,7 @@ const Fila = {
     const lista = this.itens().filter(x => x.id !== R.id);
     lista.push({
       id: R.id, dep: R.dep, equipe: R.equipe, data: R.data, placa: R.placa || "",
-      numeroObra: R.numeroObra || "",
+      numeroObra: R.numeroObra || "", modalidade: modalidadeDe(R.modalidade),
       respostas: R.respostas || {}, desvios: R.desvios || "",
       perguntas: R.perguntas || [], noServidor: !!R.noServidor,
       inspetor: R.inspetor || Sessao.inspetor, criada_por: R.criada_por || Sessao.uid,
@@ -396,7 +409,7 @@ const Rascunho = {
     try {
       localStorage.setItem(CHAVE_RASCUNHO, JSON.stringify({
         id: R.id, dep: R.dep, equipe: R.equipe, data: R.data, placa: R.placa,
-        numeroObra: R.numeroObra || "",
+        numeroObra: R.numeroObra || "", modalidade: modalidadeDe(R.modalidade),
         respostas: R.respostas, desvios: R.desvios, perguntas: R.perguntas,
         noServidor: !!R.noServidor, criada_por: R.criada_por || Sessao.uid,
         inspetor: R.inspetor || Sessao.inspetor, em: Date.now()
@@ -661,20 +674,43 @@ async function iniciar() {
 async function telaInicio() {
   topo(Sessao.inspetor, true);
   rodape("");
-  tela().innerHTML = `
+  /* Primeiro passo: vídeo ou campo. Só depois de escolher aparecem os
+     departamentos — com a escolha à vista e um "trocar", porque é o tipo de
+     coisa que se marca no automático e só se percebe depois de enviar. */
+  const mod = App.modalidade && MODALIDADES[App.modalidade];
+  tela().innerHTML = !mod ? `
     <h2>Nova inspeção</h2>
+    <p class="sub">Como vai ser esta inspeção?</p>
+    <div class="modos" id="modos">
+      ${Object.entries(MODALIDADES).sort(([a], [b]) => a === "video" ? -1 : b === "video" ? 1 : 0)
+        .map(([k, m]) => `<button class="modo" data-mod="${k}">
+          <span class="modo-ic" aria-hidden="true">${m.ic}</span>
+          <b>${esc(m.rot)}</b><small>${esc(m.desc)}</small></button>`).join("")}
+    </div>
+    <div id="minhas"></div>` : `
+    <h2>Nova inspeção</h2>
+    <div class="modo-escolhido"><span>${mod.ic} <b>${esc(mod.rot)}</b></span>
+      <button type="button" id="btTrocaModo">trocar</button></div>
     <p class="sub">Escolha o departamento da equipe que você vai inspecionar.</p>
     <div class="cartoes" id="deps"></div>
     <div id="minhas"></div>`;
 
-  $("#deps").innerHTML = App.departamentos.map(d =>
-    `<button class="cartao" data-cod="${esc(d.codigo)}">
-       <span><b>${esc(d.nome)}</b></span>
-       <span class="seta">›</span>
-     </button>`).join("");
-  $("#deps").querySelectorAll(".cartao").forEach(b =>
-    b.onclick = () => telaEquipe(App.departamentos.find(d => d.codigo === b.dataset.cod)));
-  marcarDepsSemPerguntas();
+  if (!mod) {
+    $("#modos").querySelectorAll(".modo").forEach(b => b.onclick = () => {
+      App.modalidade = b.dataset.mod;
+      telaInicio();
+    });
+  } else {
+    $("#btTrocaModo").onclick = () => { App.modalidade = null; telaInicio(); };
+    $("#deps").innerHTML = App.departamentos.map(d =>
+      `<button class="cartao" data-cod="${esc(d.codigo)}">
+         <span><b>${esc(d.nome)}</b></span>
+         <span class="seta">›</span>
+       </button>`).join("");
+    $("#deps").querySelectorAll(".cartao").forEach(b =>
+      b.onclick = () => telaEquipe(App.departamentos.find(d => d.codigo === b.dataset.cod)));
+    marcarDepsSemPerguntas();
+  }
 
   /* Sobrou rascunho no aparelho de uma sessão anterior? Aparece primeiro,
      antes de tudo: é o que o inspetor mais precisa ver ao abrir. */
@@ -720,9 +756,9 @@ async function telaInicio() {
     let rascunhos = [], ultima = [];
     if (!App.semSinal && navigator.onLine) {
       [rascunhos, ultima] = await Promise.all([
-        api("sesmt_inspecoes?select=id,departamento,equipe,data,enviada_em"
+        api("sesmt_inspecoes?select=id,departamento,equipe,data,enviada_em,modalidade"
             + "&enviada_em=is.null" + meu + "&order=criada_em.desc"),
-        api("sesmt_inspecoes?select=id,departamento,equipe,data,enviada_em"
+        api("sesmt_inspecoes?select=id,departamento,equipe,data,enviada_em,modalidade"
             + "&enviada_em=not.is.null" + meu + "&order=enviada_em.desc&limit=1")
       ]);
     }
@@ -731,7 +767,7 @@ async function telaInicio() {
        inspetor entra como "a enviar": ele não deve mexer mais nisso. */
     const naFila = Fila.itens().map(x => ({
       id: x.id, departamento: x.dep && x.dep.codigo, equipe: x.equipe, data: x.data,
-      enviada_em: null, fila: true, jaEnviada: !!x.enviada_em
+      modalidade: x.modalidade, enviada_em: null, fila: true, jaEnviada: !!x.enviada_em
     }));
     const idsFila = new Set(naFila.map(x => x.id));
     const lista = naFila.concat(rascunhos.filter(r => !idsFila.has(r.id))).concat(ultima);
@@ -754,7 +790,8 @@ async function telaInicio() {
         <button class="insp" data-id="${esc(i.id)}" ${trava ? "disabled" : ""}>
           <span style="flex:1 1 auto">
             <b>${esc(i.equipe)}</b>
-            <small>${esc(nomeDep(i.departamento))} · ${dataBR(i.data)}</small>
+            <small>${modalidadeDe(i.modalidade) === "video" ? "📹 vídeo · " : ""}${
+              esc(nomeDep(i.departamento))} · ${dataBR(i.data)}</small>
           </span>
           <span class="etiq ${i.enviada_em ? "enviada" : espera ? "espera" : "rascunho"}">${
             i.enviada_em ? "enviada" : espera ? "a enviar" : "rascunho"}</span>
@@ -919,7 +956,8 @@ function telaDados(dep, equipe) {
           <button class="principal" id="btIr">Começar</button>`);
   tela().innerHTML = `
     <h2>${esc(equipe)}</h2>
-    <p class="sub">${esc(dep.nome)} · inspetor ${esc(Sessao.inspetor)}</p>
+    <p class="sub">${MODALIDADES[modalidadeDe(App.modalidade)].ic}
+      ${esc(MODALIDADES[modalidadeDe(App.modalidade)].rot)} · ${esc(dep.nome)} · inspetor ${esc(Sessao.inspetor)}</p>
     <label class="campo"><span>Data da inspeção</span>
       <input type="date" id="dt" value="${hoje()}" max="${hoje()}"></label>
     <label class="campo"><span>Placa do veículo</span>
@@ -1020,7 +1058,7 @@ async function abrirPerguntas(dep, equipe, data, placa, numeroObra) {
        sendo a gravação local a cada toque. */
     App.rascunho = {
       id: novoId(), dep: dep, equipe: equipe, data: data, placa: placa,
-      numeroObra: numeroObra || "",
+      numeroObra: numeroObra || "", modalidade: modalidadeDe(App.modalidade),
       perguntas: perg, respostas: {}, desvios: "",
       noServidor: false, inspetor: Sessao.inspetor, criada_por: Sessao.uid
     };
@@ -1053,6 +1091,7 @@ async function retomar(id) {
     App.rascunho = {
       id: naFila.id, dep: naFila.dep, equipe: naFila.equipe, data: naFila.data,
       placa: naFila.placa || "", numeroObra: naFila.numeroObra || "",
+      modalidade: modalidadeDe(naFila.modalidade),
       perguntas: naFila.perguntas || [],
       respostas: naFila.respostas || {}, desvios: naFila.desvios || "",
       noServidor: !!naFila.noServidor, inspetor: naFila.inspetor,
@@ -1075,7 +1114,7 @@ async function retomar(id) {
                            + encodeURIComponent(id));
     App.rascunho = {
       id: i.id, dep: dep, equipe: i.equipe, data: i.data, placa: i.placa || "",
-      numeroObra: i.numero_obra || "",
+      numeroObra: i.numero_obra || "", modalidade: modalidadeDe(i.modalidade),
       perguntas: perg, desvios: i.desvios || "", noServidor: true,
       inspetor: Sessao.inspetor, criada_por: i.criada_por || Sessao.uid,
       respostas: Object.fromEntries(resp.map(r => [r.pergunta, r.resposta]))
@@ -1653,7 +1692,8 @@ function telaFim(R, naFila) {
   rodape(`<button class="principal" id="btNova">Nova inspeção</button>`);
   tela().innerHTML = `
     <h2>${naFila ? "Inspeção concluída" : "Inspeção enviada"}</h2>
-    <p class="sub">${esc(R.equipe)} · ${esc(R.dep.nome)} · ${dataBR(R.data)}</p>
+    <p class="sub">${esc(MODALIDADES[modalidadeDe(R.modalidade)].rot)} · ${esc(R.equipe)} · ${
+      esc(R.dep.nome)} · ${dataBR(R.data)}</p>
     <div class="recado ${naFila ? "aviso" : "ok"}">${naFila
       ? `Você está sem sinal, então ela ficou guardada no aparelho com
          ${R.perguntas.length} respostas${nok ? " e " + nok
@@ -1663,7 +1703,8 @@ function telaFim(R, naFila) {
       : `Registrada com ${R.perguntas.length} respostas${nok ? " e " + nok
            + (nok === 1 ? " não conformidade" : " não conformidades") : ""}.
          A partir de agora ela não muda mais — correção é com o administrador.`}</div>`;
-  $("#btNova").onclick = telaInicio;
+  /* Cada inspeção escolhe a sua: a próxima volta a perguntar vídeo ou campo. */
+  $("#btNova").onclick = () => { App.modalidade = null; telaInicio(); };
 
   /* Fotos desta inspeção que ainda não subiram: o inspetor precisa saber
      que elas estão guardadas, e que o app tem de continuar instalado. */

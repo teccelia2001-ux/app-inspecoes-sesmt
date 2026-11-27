@@ -15,7 +15,7 @@
    Chamada ao Supabase nunca é guardada em cache: resposta velha de banco seria
    pior do que erro de rede. */
 
-var VERSAO = "inspecoes-v17";  // v17: departamento sem perguntas não abre inspeção vazia (20/10/2026)
+var VERSAO = "inspecoes-v18";  // v18: inspeção de vídeo ou de campo (27/11/2026)
 var ESSENCIAIS = [
   "./",
   "./index.html",
